@@ -1,5 +1,18 @@
-# API key
+# API key & secrets
 Comflyapi.json
+proxy_config.json
+.env.*
+*.key
+
+# Local backups & OS / IDE junk
+*.bak
+*.tmp
+*的副本*
+*_副本*
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
 
 # Byte-compiled / optimized / DLL files
 __pycache__/
