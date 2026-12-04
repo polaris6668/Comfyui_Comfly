@@ -9,6 +9,8 @@ from .nodes.nodes_suno import *
 from .nodes.nodes_vidu import *
 from .nodes.nodes_qwen import *
 from .nodes.nodes_MiniMax import *
+from .nodes.nodes_seedream5 import Comfly_Seedream_5
+from .nodes.nodes_gpt_image_26 import Comfly_gpt_image_26_official
 
 
 NODE_CLASS_MAPPINGS = {
@@ -31,6 +33,7 @@ NODE_CLASS_MAPPINGS = {
     "Comfly_gpt_image_2": Comfly_gpt_image_2,
     "Comfly_gpt_image_2_official": Comfly_gpt_image_2_official,
     "Comfly_gpt_image_25_official": Comfly_gpt_image_25_official,
+    "Comfly_gpt_image_26_official": Comfly_gpt_image_26_official,
     "ComflyJimengApi": ComflyJimengApi,
     "Comfly_gpt_image_edit": Comfly_gpt_image_edit,
     "Comfly_gpt_image": Comfly_gpt_image,
@@ -52,6 +55,7 @@ NODE_CLASS_MAPPINGS = {
     "Comfly_Z_image_turbo": Comfly_Z_image_turbo,
     "Comfly_Doubao_Seedream": Comfly_Doubao_Seedream,
     "Comfly_Doubao_Seedream_4": Comfly_Doubao_Seedream_4,
+    "Comfly_Seedream_5": Comfly_Seedream_5,
     "Comfly_Doubao_Seededit": Comfly_Doubao_Seededit,
     "Comfly_Doubao_Seedance2_0": Comfly_Doubao_Seedance2_0,
     "Comfly_Doubao_Seedance2_0_AssetIdBundle": Comfly_Doubao_Seedance2_0_AssetIdBundle,
@@ -89,6 +93,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Comfly_gpt_image_2": "Comfly_gpt_image_2",
     "Comfly_gpt_image_2_official": "Comfly_gpt_image_2_official",
     "Comfly_gpt_image_25_official": "Comfly_gpt_image_25_official",
+    "Comfly_gpt_image_26_official": "Comfly GPT Image 2.6 (Flare / Sunburst)",
     "ComflyJimengApi": "Comfly Jimeng API",
     "Comfly_gpt_image_edit": "Comfly_gpt_image_edit",
     "Comfly_gpt_image": "Comfly_gpt_image",
@@ -110,6 +115,7 @@ NODE_DISPLAY_NAME_MAPPINGS = {
     "Comfly_qwen_image_edit": "Comfly_qwen_image_edit",
     "Comfly_Doubao_Seedream": "Comfly Doubao Seedream3.0",
     "Comfly_Doubao_Seedream_4": "Comfly Doubao Seedream4.0",
+    "Comfly_Seedream_5": "Comfly Seedream 5.0 / V5 Pro",
     "Comfly_Doubao_Seededit": "Comfly Doubao Seededit3.0",
     "Comfly_Doubao_Seedance2_0": "Comfly Doubao Seedance 2.0",
     "Comfly_Doubao_Seedance2_0_AssetIdBundle": "Comfly Doubao Seedance 2.0 Asset ID Bundle",
@@ -130,3 +136,14 @@ NODE_DISPLAY_NAME_MAPPINGS = {
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS", "WEB_DIRECTORY"]
 
+# BEGIN LOCAL COMFLY SEEDANCE 2.5
+from .nodes.nodes_seedance25 import Comfly_Doubao_Seedance2_5
+WEB_DIRECTORY = "./web"
+NODE_CLASS_MAPPINGS["Comfly_Doubao_Seedance2_5"] = Comfly_Doubao_Seedance2_5
+NODE_DISPLAY_NAME_MAPPINGS["Comfly_Doubao_Seedance2_5"] = "Comfly Doubao Seedance 2.5"
+# END LOCAL COMFLY SEEDANCE 2.5
+
+# Local Seedream 5.5 adapter (separate from the 5.0 and Pro nodes).
+from .nodes.nodes_seedream55 import Comfly_Seedream_55
+NODE_CLASS_MAPPINGS["Comfly_Seedream_55"] = Comfly_Seedream_55
+NODE_DISPLAY_NAME_MAPPINGS["Comfly_Seedream_55"] = "Comfly Seedream 5.5"
