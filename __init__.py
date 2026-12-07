@@ -147,3 +147,7 @@ NODE_DISPLAY_NAME_MAPPINGS["Comfly_Doubao_Seedance2_5"] = "Comfly Doubao Seedanc
 from .nodes.nodes_seedream55 import Comfly_Seedream_55
 NODE_CLASS_MAPPINGS["Comfly_Seedream_55"] = Comfly_Seedream_55
 NODE_DISPLAY_NAME_MAPPINGS["Comfly_Seedream_55"] = "Comfly Seedream 5.5"
+
+from .nodes.nodes_kling4 import Comfly_Kling_Video_4
+NODE_CLASS_MAPPINGS["Comfly_Kling_Video_4"] = Comfly_Kling_Video_4
+NODE_DISPLAY_NAME_MAPPINGS["Comfly_Kling_Video_4"] = "Comfly 可灵 Kling Video 4.0 / Flash"

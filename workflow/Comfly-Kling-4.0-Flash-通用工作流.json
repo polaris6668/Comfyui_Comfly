@@ -1,0 +1,535 @@
+{
+  "id": "d3b5802e-ecb6-4a86-a139-62fb95d00d78",
+  "revision": 2,
+  "last_node_id": 6,
+  "last_link_id": 1,
+  "nodes": [
+    {
+      "id": 1,
+      "type": "MarkdownNote",
+      "title": "01｜模式与参数",
+      "pos": [
+        30,
+        35
+      ],
+      "size": [
+        510,
+        620
+      ],
+      "flags": {},
+      "order": 0,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "MarkdownNote"
+      },
+      "widgets_values": [
+        "## 可灵 Kling Video 4.0 / Flash · Comfly\n在中央节点切换 **model** 和 **mode**。每次只提交一个付费云端任务，右侧保存视频到 `output/video/Comfly-Kling4/`。\n\n| 模式 | 怎么接 |\n|---|---|\n| 文生视频 | 仅填提示词，不连接任何素材 |\n| 图生视频 / 关键帧 | 接 `first_frame` / `middle_frame` / `last_frame`。标准版可用任意关键帧（中间帧可接批次，按顺序；合计 ≤10 张），Flash 只支持首帧 |\n| 全能参考 | 每张图分别接 `refer_image_1` 至 `refer_image_10`（旧批次口 `refer_image` 仍可用），特征视频接 `feature_video_1`…`5`；可结合关键帧、主体 ID，标准版另支持音色 ID |\n| 视频编辑 | 原片接 `base_video`；`duration` 选「自适应（原片时长）」。本地原片四舍五入到整秒；公网原片请勿在提示词指定时长，由服务端按原片推断。 |\n\n标准版 3–30 秒、720p/1080p/4K，HDR 只限 1080p/4K；Flash 3–20 秒、仅 720p SDR。切换后检查参数，并断开不适用的素材。`duration=0` 交给模型；`audio=original` 仅在全能参考或编辑时使用，须有视频且无音色。\n\n**密钥**：默认从 `COMFLY_API_KEY` 或 Comfly 插件配置读取，工作流不保存密钥。切勿分享填入了 `apikey` 的工作流。\n\n**远端状态**：[Comfly 公开接口](https://gpt-best.apifox.cn/api-532548398) 仍标注标准版文生「未开放／开发中」；尚未做付费出片验证。若已提交但超时，先按日志里的任务 ID 查询，不要直接重跑。"
+      ],
+      "color": "#233746",
+      "bgcolor": "#172834"
+    },
+    {
+      "id": 2,
+      "type": "Comfly_Kling_Video_4",
+      "title": "02｜可灵 4.0 / Flash · 选择模型和模式",
+      "pos": [
+        585,
+        35
+      ],
+      "size": [
+        535,
+        885
+      ],
+      "flags": {},
+      "order": 1,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "model",
+          "type": "COMBO",
+          "widget": {
+            "name": "model"
+          },
+          "link": null
+        },
+        {
+          "name": "mode",
+          "type": "COMBO",
+          "widget": {
+            "name": "mode"
+          },
+          "link": null
+        },
+        {
+          "name": "prompt",
+          "type": "STRING",
+          "widget": {
+            "name": "prompt"
+          },
+          "link": null
+        },
+        {
+          "name": "duration",
+          "type": "COMBO",
+          "widget": {
+            "name": "duration"
+          },
+          "link": null
+        },
+        {
+          "name": "resolution",
+          "type": "COMBO",
+          "widget": {
+            "name": "resolution"
+          },
+          "link": null
+        },
+        {
+          "name": "aspect_ratio",
+          "type": "COMBO",
+          "widget": {
+            "name": "aspect_ratio"
+          },
+          "link": null
+        },
+        {
+          "name": "dynamic_range",
+          "type": "COMBO",
+          "widget": {
+            "name": "dynamic_range"
+          },
+          "link": null
+        },
+        {
+          "name": "audio",
+          "type": "COMBO",
+          "widget": {
+            "name": "audio"
+          },
+          "link": null
+        },
+        {
+          "name": "watermark",
+          "type": "BOOLEAN",
+          "widget": {
+            "name": "watermark"
+          },
+          "link": null
+        },
+        {
+          "name": "assets_json",
+          "type": "STRING",
+          "widget": {
+            "name": "assets_json"
+          },
+          "link": null
+        },
+        {
+          "name": "callback_url",
+          "type": "STRING",
+          "widget": {
+            "name": "callback_url"
+          },
+          "link": null
+        },
+        {
+          "name": "external_task_id",
+          "type": "STRING",
+          "widget": {
+            "name": "external_task_id"
+          },
+          "link": null
+        },
+        {
+          "name": "apikey",
+          "type": "STRING",
+          "widget": {
+            "name": "apikey"
+          },
+          "link": null
+        },
+        {
+          "name": "first_frame",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "middle_frame",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "last_frame",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "base_video",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "feature_video_1",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "feature_video_2",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "feature_video_3",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "feature_video_4",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "feature_video_5",
+          "type": "VIDEO",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_1",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_2",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_3",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_4",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_5",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_6",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_7",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_8",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_9",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        },
+        {
+          "name": "refer_image_10",
+          "type": "IMAGE",
+          "link": null,
+          "shape": 7
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": [
+            1
+          ]
+        },
+        {
+          "name": "video_url",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "task_id",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "watermark_url",
+          "type": "STRING",
+          "links": null
+        },
+        {
+          "name": "task_json",
+          "type": "STRING",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "Comfly_Kling_Video_4"
+      },
+      "widgets_values": [
+        "kling-video-4.0",
+        "文生视频",
+        "晨光穿过咖啡店的窗户，一小缕蒸汽从杯口升起。镜头缓慢推进，保留轻微环境声。",
+        5,
+        "720p",
+        "auto",
+        "sdr",
+        "native",
+        false,
+        "",
+        "",
+        "",
+        ""
+      ],
+      "color": "#254d4a",
+      "bgcolor": "#1e3936"
+    },
+    {
+      "id": 3,
+      "type": "SaveVideo",
+      "title": "03｜保存成片 · 保留兼容的原始编码",
+      "pos": [
+        1180,
+        35
+      ],
+      "size": [
+        375,
+        360
+      ],
+      "flags": {},
+      "order": 2,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "link": 1
+        },
+        {
+          "name": "filename_prefix",
+          "type": "STRING",
+          "widget": {
+            "name": "filename_prefix"
+          },
+          "link": null
+        },
+        {
+          "name": "format",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format"
+          },
+          "link": null
+        },
+        {
+          "name": "format.codec",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "format.codec"
+          },
+          "link": null
+        },
+        {
+          "name": "codec",
+          "type": "COMFY_DYNAMICCOMBO_V3",
+          "widget": {
+            "name": "codec"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "video",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "SaveVideo"
+      },
+      "widgets_values": [
+        "video/Comfly-Kling4/Kling4",
+        "mp4",
+        "auto",
+        "auto"
+      ],
+      "color": "#233746",
+      "bgcolor": "#172834"
+    },
+    {
+      "id": 4,
+      "type": "MarkdownNote",
+      "title": "素材清单与 @ 引用",
+      "pos": [
+        1180,
+        440
+      ],
+      "size": [
+        565,
+        555
+      ],
+      "flags": {},
+      "order": 3,
+      "mode": 0,
+      "inputs": [],
+      "outputs": [],
+      "properties": {
+        "Node name for S&R": "MarkdownNote"
+      },
+      "widgets_values": [
+        "### 公网素材、主体与音色（可选）\n把下面的格式填到 `assets_json`，只保留实际使用项，替换示例链接或 ID。视频从本地 `Load Video` 接入时自动上传；本地图片直接编码提交。\n\n```json\n[\n  {\"type\":\"refer_image\",\"url\":\"https://example.com/reference.png\",\"id\":\"hero\"},\n  {\"type\":\"feature_video\",\"url\":\"https://example.com/motion.mp4\",\"id\":\"motion\"},\n  {\"type\":\"element\",\"element_id\":\"实际主体ID\",\"id\":\"actor\"},\n  {\"type\":\"voice\",\"voice_id\":\"实际音色ID\",\"id\":\"voice_1\"}\n]\n```\n\n用 `@hero`、`@motion` 等引用自定义 ID。自动命名：图片 `@image_1…`（首帧 → 中间帧 → 参考图 → 尾帧），视频 `@video_1…`（待编辑视频在前）。同类参考图按公网 → 旧批次口 → 独立插口编号排序。空插口跳过；例如只接 1、3 号口且没有其他图片时，对应 `@image_1`、`@image_2`。Flash 独立图生视频的首帧不设 ID。\n\n素材上限：图 ≤10，视频 ≤5（待编辑 ≤1），主体 ≤7，音色 ≤3，合计 ≤15。公网素材规格和视频角色主体约束由服务端校验。"
+      ],
+      "color": "#233746",
+      "bgcolor": "#172834"
+    },
+    {
+      "id": 5,
+      "type": "LoadImage",
+      "title": "可选｜加载图片（每张图接一个独立插口）",
+      "pos": [
+        30,
+        710
+      ],
+      "size": [
+        250,
+        295
+      ],
+      "flags": {},
+      "order": 4,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "image",
+          "type": "COMBO",
+          "widget": {
+            "name": "image"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "IMAGE",
+          "type": "IMAGE",
+          "links": null
+        },
+        {
+          "name": "MASK",
+          "type": "MASK",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadImage"
+      },
+      "widgets_values": [
+        "",
+        "image"
+      ],
+      "color": "#233746",
+      "bgcolor": "#172834"
+    },
+    {
+      "id": 6,
+      "type": "LoadVideo",
+      "title": "可选｜选择视频后接到 base / feature",
+      "pos": [
+        295,
+        710
+      ],
+      "size": [
+        245,
+        295
+      ],
+      "flags": {},
+      "order": 5,
+      "mode": 0,
+      "inputs": [
+        {
+          "name": "file",
+          "type": "COMBO",
+          "widget": {
+            "name": "file"
+          },
+          "link": null
+        }
+      ],
+      "outputs": [
+        {
+          "name": "VIDEO",
+          "type": "VIDEO",
+          "links": null
+        }
+      ],
+      "properties": {
+        "Node name for S&R": "LoadVideo"
+      },
+      "widgets_values": [
+        "",
+        "video"
+      ],
+      "color": "#233746",
+      "bgcolor": "#172834"
+    }
+  ],
+  "links": [
+    [
+      1,
+      2,
+      0,
+      3,
+      0,
+      "VIDEO"
+    ]
+  ],
+  "groups": [],
+  "config": {},
+  "extra": {
+    "ds": {
+      "scale": 0.8,
+      "offset": [
+        40,
+        50
+      ]
+    }
+  },
+  "version": 0.4
+}
