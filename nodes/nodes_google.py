@@ -94,7 +94,9 @@ def _find_comfly_result_images(payload):
         elif isinstance(value, list):
             for item in value:
                 if isinstance(item, str) and (item.startswith("http://") or item.startswith("https://") or item.startswith("data:image/")):
-                    found.append({"url": item})
+                    if item not in seen_records:
+                        found.append({"url": item})
+                        seen_records.add(item)
                 else:
                     walk(item)
 
