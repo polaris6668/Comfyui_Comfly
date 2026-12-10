@@ -10,6 +10,7 @@ import numpy as np
 from PIL import Image
 from io import BytesIO
 import json
+import hashlib
 import comfy.utils
 import re
 import aiohttp
@@ -24,9 +25,81 @@ import subprocess
 import concurrent.futures
 import threading
 
-from ..utils import pil2tensor, tensor2pil, ComflyVideoAdapter
+from ..utils import pil2tensor, pil2tensor_preserve_alpha, tensor2pil, ComflyVideoAdapter
 from ..comfly_config import get_config, save_config, baseurl
 from comfy.comfy_types import IO
+
+
+def _batch_image_tensors(images, force_rgba=False):
+    """Stack image tensors, normalizing channels and padding to a common canvas."""
+    if not images:
+        return torch.empty(0)
+
+    normalized = []
+    max_height = max(image.shape[1] for image in images)
+    max_width = max(image.shape[2] for image in images)
+    for image in images:
+        if force_rgba and image.shape[-1] == 3:
+            alpha = torch.ones((*image.shape[:-1], 1), dtype=image.dtype, device=image.device)
+            image = torch.cat((image, alpha), dim=-1)
+        elif force_rgba and image.shape[-1] != 4:
+            raise ValueError(f"Expected RGB/RGBA image tensor, got {image.shape[-1]} channels")
+        pad_height = max_height - image.shape[1]
+        pad_width = max_width - image.shape[2]
+        if pad_height or pad_width:
+            image = torch.nn.functional.pad(image, (0, 0, 0, pad_width, 0, pad_height), value=0)
+        normalized.append(image)
+    return torch.cat(normalized, dim=0)
+
+
+def _find_comfly_result_images(payload):
+    """Find image records across known Comfly task-result envelope shapes."""
+    found = []
+    seen_records = set()
+    visited = set()
+
+    def walk(value):
+        if id(value) in visited:
+            return
+        if isinstance(value, (dict, list)):
+            visited.add(id(value))
+        if isinstance(value, dict):
+            record = None
+            for key in ("b64_json", "base64", "url", "image_url", "result_url", "output_url"):
+                item = value.get(key)
+                if isinstance(item, str) and item:
+                    record = dict(value)
+                    if key == "image_url":
+                        record["url"] = item
+                    elif key in ("result_url", "output_url"):
+                        record["url"] = item
+                    elif key == "base64":
+                        record["b64_json"] = item
+                    break
+                if isinstance(item, dict) and isinstance(item.get("url"), str):
+                    record = dict(value)
+                    record["url"] = item["url"]
+                    break
+            if record is not None:
+                fingerprint = record.get("url")
+                if not fingerprint:
+                    encoded = record.get("b64_json") or ""
+                    fingerprint = hashlib.sha1(encoded.encode("ascii", errors="ignore")).digest() if encoded else None
+                if fingerprint is not None and fingerprint not in seen_records:
+                    found.append(record)
+                    seen_records.add(fingerprint)
+            for key in ("images", "image_urls", "layer_images", "image_layers", "output_images", "files", "data", "output", "outputs", "result", "results", "artifacts", "image", "layers"):
+                if key in value:
+                    walk(value[key])
+        elif isinstance(value, list):
+            for item in value:
+                if isinstance(item, str) and (item.startswith("http://") or item.startswith("https://") or item.startswith("data:image/")):
+                    found.append({"url": item})
+                else:
+                    walk(item)
+
+    walk(payload)
+    return found
 
 
 class Comfly_Googel_Veo3:
@@ -592,10 +665,11 @@ class Comfly_nano_banana_edit:
             
             pbar.update_absolute(40)
 
-            max_retries = 150 
+            max_retries = 150
+            deadline = time.monotonic() + 600
             retry_count = 0
             
-            while retry_count < max_retries:
+            while retry_count < max_retries and time.monotonic() < deadline:
                 time.sleep(2)
                 retry_count += 1
                 
@@ -603,7 +677,7 @@ class Comfly_nano_banana_edit:
                     status_response = requests.get(
                         f"{baseurl}/v1/images/tasks/{task_id}",
                         headers=self.get_headers(),
-                        timeout=self.timeout
+                        timeout=(10, 30)
                     )
                     
                     if status_response.status_code != 200:
@@ -619,8 +693,7 @@ class Comfly_nano_banana_edit:
                     pbar.update_absolute(40 + min(50, retry_count * 50 // max_retries))
                     
                     if status == "SUCCESS":
-                        inner_data = outer_data.get("data", {})
-                        image_list = inner_data.get("data", [])
+                        image_list = _find_comfly_result_images(status_result)
                         
                         if not image_list:
                             error_message = "No image data in successful response"
@@ -733,9 +806,11 @@ class Comfly_nano_banana2_edit:
             "required": {
                 "prompt": ("STRING", {"multiline": True}),
                 "mode": (["text2img", "img2img"], {"default": "text2img"}),
-                "model": (["gemini-3.1-flash-image-preview", "nano-banana-2", "nano-banana-2-2k", "nano-banana-2-4k", "gemini-nano-banana-2.1", "gemini-nano-banana-2.1-2k", "gemini-nano-banana-2.1-4k"], {"default": "nano-banana-2"}),
-                "aspect_ratio": (["auto", "16:9", "4:3", "4:5", "3:2", "1:1", "2:3", "3:4", "5:4", "9:16", "21:9", "1:4", "4:1", "1:8", "8:1"], {"default": "auto"}),
-                "image_size": (["1K", "2K", "4K"], {"default": "2K"}),
+                "model": (["gemini-nano-banana-3", "gemini-3.1-flash-image-preview", "nano-banana-2", "nano-banana-2-2k", "nano-banana-2-4k", "gemini-nano-banana-2.1", "gemini-nano-banana-2.1-2k", "gemini-nano-banana-2.1-4k"], {"default": "nano-banana-2"}),
+                "aspect_ratio": (["auto", "1:1", "3:2", "2:3", "3:4", "1:4", "4:1", "4:3", "4:5", "5:4", "1:8", "8:1", "9:16", "16:9", "21:9"], {"default": "auto"}),
+                "image_size": (["1K", "2K", "4K", "8K"], {"default": "2K"}),
+                "background": (["opaque", "transparent"], {"default": "opaque"}),
+                "output_mode": (["image", "layers"], {"default": "image"}),
             },
             "optional": {
                 "image1": ("IMAGE",),
@@ -786,16 +861,20 @@ class Comfly_nano_banana2_edit:
         return base64.b64encode(buffered.getvalue()).decode('utf-8')
     
     def _download_image_content(self, url):
-        """Helper to download image bytes"""
+        """Download a result image with a bounded timeout and safe errors."""
         try:
-            resp = requests.get(url, timeout=self.timeout)
+            resp = requests.get(url, timeout=(10, 45))
             resp.raise_for_status()
             return resp.content, url, None
+        except requests.HTTPError as e:
+            status_code = e.response.status_code if e.response is not None else "unknown"
+            return None, url, f"HTTP {status_code}"
+        except requests.Timeout:
+            return None, url, "download timeout"
         except Exception as e:
-            return None, url, str(e)
-    
+            return None, url, type(e).__name__
     def generate_image(self, prompt, mode="text2img", model="nano-banana-2", aspect_ratio="auto", 
-                      image_size="2K", image1=None, image2=None, image3=None, image4=None,
+                      image_size="2K", background="opaque", output_mode="image", image1=None, image2=None, image3=None, image4=None,
                       image5=None, image6=None, image7=None, image8=None, image9=None, 
                       image10=None, image11=None, image12=None, image13=None, image14=None,
                       apikey="", response_format="url", seed=0, webhook=""):
@@ -810,7 +889,7 @@ class Comfly_nano_banana2_edit:
             blank_tensor = pil2tensor(blank_image)
             return (blank_tensor, error_message, "")
 
-        if aspect_ratio in self.GEMINI_ONLY_RATIOS and model != "gemini-3.1-flash-image-preview":
+        if aspect_ratio in self.GEMINI_ONLY_RATIOS and model not in ["gemini-3.1-flash-image-preview", "gemini-nano-banana-3"]:
             error_message = f"Error: Aspect ratio '{aspect_ratio}' is only supported by 'gemini-3.1-flash-image-preview' model. Current model: '{model}'"
             print(f"[Comfly_nano_banana2_edit] {error_message}")
             blank_image = Image.new('RGB', (1024, 1024), color='white')
@@ -839,8 +918,11 @@ class Comfly_nano_banana2_edit:
                     "aspect_ratio": aspect_ratio
                 }
 
-                if model in ["nano-banana-2", "gemini-3.1-flash-image-preview", "gemini-nano-banana-2.1"]:
+                if model in ["nano-banana-2", "gemini-3.1-flash-image-preview", "gemini-nano-banana-2.1", "gemini-nano-banana-3"]:
                     payload["image_size"] = image_size
+                if model == "gemini-nano-banana-3":
+                    payload["background"] = background
+                    payload["output_mode"] = output_mode
                     
                 if response_format:
                     payload["response_format"] = response_format
@@ -879,8 +961,11 @@ class Comfly_nano_banana2_edit:
                     "aspect_ratio": aspect_ratio
                 }
 
-                if model in ["nano-banana-2", "gemini-3.1-flash-image-preview", "gemini-nano-banana-2.1"]:
+                if model in ["nano-banana-2", "gemini-3.1-flash-image-preview", "gemini-nano-banana-2.1", "gemini-nano-banana-3"]:
                     data["image_size"] = image_size
+                if model == "gemini-nano-banana-3":
+                    data["background"] = background
+                    data["output_mode"] = output_mode
                 
                 if response_format:
                     data["response_format"] = response_format
@@ -920,10 +1005,11 @@ class Comfly_nano_banana2_edit:
             
             pbar.update_absolute(40)
 
-            max_retries = 150 
+            max_retries = 150
+            deadline = time.monotonic() + 600
             retry_count = 0
             
-            while retry_count < max_retries:
+            while retry_count < max_retries and time.monotonic() < deadline:
                 time.sleep(2) 
                 retry_count += 1
                 
@@ -931,7 +1017,7 @@ class Comfly_nano_banana2_edit:
                     status_response = requests.get(
                         f"{baseurl}/v1/images/tasks/{task_id}",
                         headers=self.get_headers(),
-                        timeout=self.timeout
+                        timeout=(10, 30)
                     )
                     
                     if status_response.status_code != 200:
@@ -947,11 +1033,12 @@ class Comfly_nano_banana2_edit:
                     pbar.update_absolute(40 + min(50, retry_count * 50 // max_retries))
                     
                     if status == "SUCCESS":
-                        inner_data = outer_data.get("data", {})
-                        image_list = inner_data.get("data", [])
+                        image_list = _find_comfly_result_images(status_result)
                         
                         if not image_list:
-                            error_message = "No image data in successful response"
+                            outer_keys = sorted(outer_data.keys()) if isinstance(outer_data, dict) else []
+                            payload_keys = sorted(status_result.keys()) if isinstance(status_result, dict) else []
+                            error_message = f"Task {task_id} is SUCCESS but no image records were found. response keys={payload_keys}; data keys={outer_keys}"
                             print(f"[Comfly_nano_banana2_edit] {error_message}")
                             blank_image = Image.new('RGB', (1024, 1024), color='white')
                             blank_tensor = pil2tensor(blank_image)
@@ -966,6 +1053,8 @@ class Comfly_nano_banana2_edit:
                             response_info += f"Image size: {image_size}\n"
                         
                         response_info += f"Aspect ratio: {aspect_ratio}\n"
+                        if model == "gemini-nano-banana-3":
+                            response_info += f"Image size: {image_size}\nBackground: {background}\nOutput mode: {output_mode}\n"
                         response_info += f"Task ID: {task_id}\n"
                         
                         if mode == "img2img":
@@ -979,27 +1068,33 @@ class Comfly_nano_banana2_edit:
                         urls_to_download = []
                         b64_items = []
                         results_map = {}
+                        image_errors = []
 
                         for i, item in enumerate(image_list):
-                            if "b64_json" in item and item["b64_json"]:
-                                b64_items.append((i, item["b64_json"]))
-                            elif "url" in item and item["url"]:
-                                urls_to_download.append((i, item["url"]))
-                                if i == 0: first_image_url = item["url"]
+                            image_url = item.get("url", "")
+                            encoded = item.get("b64_json") or item.get("base64")
+                            if image_url.startswith("data:image/") and "," in image_url:
+                                encoded = image_url.split(",", 1)[1]
+                            if encoded:
+                                b64_items.append((i, encoded))
+                            elif image_url:
+                                urls_to_download.append((i, image_url))
+                                if i == 0:
+                                    first_image_url = image_url
 
                         for idx, b64_data in b64_items:
                             try:
                                 image_data_bytes = base64.b64decode(b64_data)
                                 generated_image = Image.open(BytesIO(image_data_bytes))
-                                generated_tensor = pil2tensor(generated_image)
+                                generated_tensor = pil2tensor_preserve_alpha(generated_image) if model == "gemini-nano-banana-3" else pil2tensor(generated_image)
                                 results_map[idx] = generated_tensor
                                 response_info += f"Image {idx+1}: Base64 data\n"
                                 print(f"[Comfly_nano_banana2_edit] Image {idx+1}: Base64 encoded data processed")
                             except Exception as e:
-                                print(f"Error processing base64 image {idx+1}: {e}")
+                                image_errors.append(f"image {idx + 1}: decode {type(e).__name__}")
+                                print(f"[Comfly_nano_banana2_edit] Could not decode image {idx+1}: {type(e).__name__}")
 
                         if urls_to_download:
-                            print(f"[Comfly_nano_banana2_edit] Downloading {len(urls_to_download)} images in parallel...")
                             with concurrent.futures.ThreadPoolExecutor(max_workers=5) as executor:
                                 future_to_idx = {executor.submit(self._download_image_content, url): (idx, url) for idx, url in urls_to_download}
                                 for future in concurrent.futures.as_completed(future_to_idx):
@@ -1007,16 +1102,18 @@ class Comfly_nano_banana2_edit:
                                     try:
                                         content, _, err = future.result()
                                         if err:
+                                            image_errors.append(f"image {idx + 1}: {err}")
                                             print(f"[Comfly_nano_banana2_edit] Error downloading image {idx+1}: {err}")
                                             continue
                                             
                                         generated_image = Image.open(BytesIO(content))
-                                        generated_tensor = pil2tensor(generated_image)
+                                        generated_tensor = pil2tensor_preserve_alpha(generated_image) if model == "gemini-nano-banana-3" else pil2tensor(generated_image)
                                         results_map[idx] = generated_tensor
                                         response_info += f"Image {idx+1}: {url}\n"
                                         print(f"[Comfly_nano_banana2_edit] Image {idx+1} downloaded successfully")
                                     except Exception as exc:
-                                        print(f"[Comfly_nano_banana2_edit] Exception processing image {idx+1}: {exc}")
+                                        image_errors.append(f"image {idx + 1}: decode {type(exc).__name__}")
+                                        print(f"[Comfly_nano_banana2_edit] Could not process image {idx+1}: {type(exc).__name__}")
 
                         for i in range(len(image_list)):
                             if i in results_map:
@@ -1027,11 +1124,21 @@ class Comfly_nano_banana2_edit:
                         pbar.update_absolute(100)
                         
                         if generated_tensors:
-                            combined_tensor = torch.cat(generated_tensors, dim=0)
+                            try:
+                                combined_tensor = _batch_image_tensors(
+                                    generated_tensors,
+                                    force_rgba=(model == "gemini-nano-banana-3"),
+                                )
+                            except Exception as batch_error:
+                                error_message = f"Downloaded {len(generated_tensors)} images for task {task_id}, but could not batch them: {type(batch_error).__name__}: {batch_error}"
+                                print(f"[Comfly_nano_banana2_edit] {error_message}")
+                                blank_image = Image.new('RGB', (1024, 1024), color='white')
+                                return (pil2tensor(blank_image), error_message, first_image_url)
                             return (combined_tensor, response_info, first_image_url)
                         else:
-                            error_message = "Failed to process any images"
-                            print(error_message)
+                            details = "; ".join(image_errors) if image_errors else "No usable image URL or base64 data in result records"
+                            error_message = f"Failed to retrieve images for task {task_id}: {details}"
+                            print(f"[Comfly_nano_banana2_edit] {error_message}")
                             blank_image = Image.new('RGB', (1024, 1024), color='white')
                             blank_tensor = pil2tensor(blank_image)
                             return (blank_tensor, error_message, "")
@@ -1059,6 +1166,23 @@ class Comfly_nano_banana2_edit:
             blank_image = Image.new('RGB', (1024, 1024), color='white')
             blank_tensor = pil2tensor(blank_image)
             return (blank_tensor, error_message, "")
+
+
+class Comfly_nano_banana3_edit(Comfly_nano_banana2_edit):
+    RETURN_TYPES = ("IMAGE", "STRING", "STRING", "IMAGE")
+    RETURN_NAMES = ("image", "response", "image_url", "layers")
+
+    @classmethod
+    def INPUT_TYPES(cls):
+        schema = super().INPUT_TYPES()
+        schema["required"]["model"] = (["gemini-nano-banana-3"], {"default": "gemini-nano-banana-3"})
+        return schema
+
+    def generate_image(self, *args, **kwargs):
+        result = super().generate_image(*args, **kwargs)
+        if not isinstance(result, tuple) or len(result) != 3:
+            raise RuntimeError("Nano Banana 3 parent node returned an unexpected result")
+        return (*result, result[0])
 
 
 class ComflyGeminiTextOnly:

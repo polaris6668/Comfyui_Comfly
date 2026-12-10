@@ -142,6 +142,12 @@ WEB_DIRECTORY = "./web"
 NODE_CLASS_MAPPINGS["Comfly_Doubao_Seedance2_5"] = Comfly_Doubao_Seedance2_5
 NODE_DISPLAY_NAME_MAPPINGS["Comfly_Doubao_Seedance2_5"] = "Comfly Doubao Seedance 2.5"
 # END LOCAL COMFLY SEEDANCE 2.5
+from .nodes.nodes_google import Comfly_nano_banana3_edit
+from .nodes.nodes_nano_banana_gallery import ComflyLayerGallery
+NODE_CLASS_MAPPINGS["ComflyNanoBanana3Edit"] = Comfly_nano_banana3_edit
+NODE_DISPLAY_NAME_MAPPINGS["ComflyNanoBanana3Edit"] = "Comfly Nano Banana 3 (Gemini)"
+NODE_CLASS_MAPPINGS["ComflyLayerGallery"] = ComflyLayerGallery
+NODE_DISPLAY_NAME_MAPPINGS["ComflyLayerGallery"] = "Comfly 图层预览 / 保存"
 
 # Local Seedream 5.5 adapter (separate from the 5.0 and Pro nodes).
 from .nodes.nodes_seedream55 import Comfly_Seedream_55
